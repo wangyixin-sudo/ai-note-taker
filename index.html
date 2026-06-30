@@ -1,0 +1,2017 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI Notes">
+<title>AI Note Taker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0E0E10;
+    --surface: #1A1A1E;
+    --surface2: #242428;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #F0EFE8;
+    --text2: #9A9994;
+    --text3: #5A5956;
+    --accent: #E8E0CC;
+    --red: #E24B4A;
+    --red-dim: rgba(226,75,74,0.15);
+    --blue: #378ADD;
+    --blue-dim: rgba(55,138,221,0.12);
+    --green: #4CAF7D;
+    --green-dim: rgba(76,175,125,0.12);
+    --amber: #E8A020;
+    --amber-dim: rgba(232,160,32,0.12);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    overscroll-behavior: none;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    max-width: 430px;
+    margin: 0 auto;
+  }
+
+  .topbar {
+    padding: calc(var(--safe-top) + 16px) 20px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 0.5px solid var(--border);
+    flex-shrink: 0;
+  }
+  .topbar-title { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+  .topbar-sub { font-size: 12px; color: var(--text3); margin-top: 1px; }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px;
+    position: relative;
+  }
+
+  .bottom-nav {
+    display: flex;
+    border-top: 0.5px solid var(--border);
+    padding-bottom: var(--safe-bottom);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 8px;
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    font-size: 11px;
+    font-family: -apple-system, sans-serif;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-item svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .mode-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mode-pill {
+    flex: 1; padding: 10px 16px; border-radius: 40px;
+    border: 0.5px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    font-size: 14px; font-family: -apple-system, sans-serif;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .mode-pill.active {
+    background: var(--accent);
+    color: #0E0E10;
+    border-color: var(--accent);
+    font-weight: 500;
+  }
+  .lang-row { display: flex; align-items: center; gap: 6px; margin-bottom: 24px; }
+  .lang-label { font-size: 11px; color: var(--text3); letter-spacing: 0.06em; white-space: nowrap; margin-right: 2px; }
+  .lang-pill {
+    flex: 1; padding: 6px 10px; border-radius: 40px;
+    border: 0.5px solid var(--border);
+    background: transparent;
+    color: var(--text3);
+    font-size: 12px; font-family: -apple-system, sans-serif;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .lang-pill.active {
+    border-color: var(--blue);
+    color: var(--blue);
+    background: var(--blue-dim);
+    font-weight: 500;
+  }
+
+  .record-center {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 20px;
+    margin: 32px 0;
+  }
+  .timer { font-size: 44px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; color: var(--text); font-family: 'Courier New', monospace; }
+  /* Hand-drawn recording button — Notion card style, shape communicates state */
+  .rec-ring {
+    width: 92px; height: 92px;
+    border-radius: 10px;
+    border: 2.5px solid #37352F;
+    background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+    filter: url(#sketchy);
+    flex-shrink: 0;
+  }
+  /* Idle: play triangle (▶) */
+  .rec-shape-idle   { display: block; }
+  .rec-shape-stop   { display: none; }
+  .rec-shape-done   { display: none; }
+  .rec-dots         { display: none; gap: 5px; align-items: center; }
+
+  .rec-ring.recording .rec-shape-idle { display: none; }
+  .rec-ring.recording .rec-shape-stop { display: block; }
+  .rec-ring.processing .rec-shape-idle { display: none; }
+  .rec-ring.processing .rec-dots { display: flex; pointer-events: none; }
+  .rec-ring.done .rec-shape-idle { display: none; }
+  .rec-ring.done .rec-shape-done { display: block; }
+  .rec-ring.done  { pointer-events: none; }
+  .rec-ring.processing { pointer-events: none; cursor: default; }
+
+  /* Animated dots for processing state */
+  .rec-dots span {
+    width: 7px; height: 7px;
+    background: #37352F; border-radius: 50%;
+    animation: rec-dot-pulse 1.1s ease-in-out infinite;
+  }
+  .rec-dots span:nth-child(2) { animation-delay: 0.18s; }
+  .rec-dots span:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes rec-dot-pulse {
+    0%, 80%, 100% { transform: scale(0.55); opacity: 0.35; }
+    40%           { transform: scale(1);    opacity: 1; }
+  }
+
+  .rec-label { font-size: 13px; color: var(--text3); }
+  .rec-label.done-label { color: var(--green); font-weight: 500; }
+  .pause-btn {
+    display: none;
+    padding: 7px 22px; border-radius: 40px;
+    border: 1px solid var(--border2);
+    background: transparent; color: var(--text2);
+    font-size: 13px; font-family: -apple-system, sans-serif;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .pause-btn.visible { display: inline-block; }
+  .rec-ring.paused { opacity: 0.55; } /* dim stop button while paused */
+
+  .section-label {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+    color: var(--text3); text-transform: uppercase; margin-bottom: 10px;
+  }
+  .transcript-box {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px;
+    min-height: 120px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text2);
+    margin-bottom: 16px;
+    border: 0.5px solid var(--border);
+  }
+  .placeholder { color: var(--text3); font-style: italic; }
+
+  .speaker-line { margin-bottom: 10px; display: flex; gap: 8px; align-items: flex-start; }
+  .stag {
+    font-size: 11px; font-weight: 500; padding: 2px 9px;
+    border-radius: 20px; white-space: nowrap; margin-top: 2px; flex-shrink: 0;
+  }
+  .stag.s0 { background: var(--blue-dim); color: var(--blue); }
+  .stag.s1 { background: var(--green-dim); color: var(--green); }
+  .stag.s2 { background: var(--amber-dim); color: var(--amber); }
+  .stag.s3 { background: var(--red-dim); color: var(--red); }
+
+  .btn-primary {
+    width: 100%; padding: 15px;
+    background: var(--accent); color: #0E0E10;
+    border: none; border-radius: var(--radius);
+    font-size: 15px; font-weight: 500; font-family: -apple-system, sans-serif;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn-primary:disabled { background: var(--surface2); color: var(--text3); cursor: not-allowed; }
+  .btn-primary:not(:disabled):active { opacity: 0.8; }
+
+  .btn-ghost {
+    flex: 1; padding: 13px;
+    background: var(--surface); color: var(--text);
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    font-size: 14px; font-family: -apple-system, sans-serif;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .btn-ghost:active { background: var(--surface2); }
+
+  .note-section {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .note-section h3 {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+    color: var(--text3); text-transform: uppercase; margin-bottom: 10px;
+  }
+  .note-section p, .note-section li {
+    font-size: 14px; color: var(--text); line-height: 1.65;
+  }
+  .note-section ul { padding-left: 16px; }
+  .note-section li { margin-bottom: 5px; }
+  .btn-row { display: flex; gap: 10px; margin-top: 16px; }
+
+  .history-item {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    margin-bottom: 10px; cursor: pointer; transition: background 0.15s;
+  }
+  .history-item:active { background: var(--surface2); }
+  .hi-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .hi-meta { font-size: 12px; color: var(--text3); display: flex; gap: 8px; }
+  .hi-badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 20px;
+    background: var(--surface2); color: var(--text2);
+  }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text3); font-size: 14px; line-height: 2; }
+
+  .settings-block { margin-bottom: 28px; }
+  .settings-block-title {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+    color: var(--text3); text-transform: uppercase; margin-bottom: 12px;
+  }
+  .input-label { font-size: 13px; color: var(--text2); margin-bottom: 6px; }
+  .settings-input {
+    width: 100%; padding: 13px 16px;
+    background: var(--surface); border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text);
+    font-size: 14px; font-family: 'Courier New', monospace;
+    outline: none; transition: border-color 0.15s;
+    -webkit-appearance: none;
+  }
+  .settings-input:focus { border-color: var(--accent); }
+  .settings-input::placeholder { color: var(--text3); font-family: -apple-system, sans-serif; }
+  .input-hint { font-size: 11px; color: var(--text3); margin-top: 5px; }
+  .key-status {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; padding: 10px 14px;
+    border-radius: var(--radius-sm); margin-top: 12px;
+  }
+  .key-status.ok { background: var(--green-dim); color: var(--green); }
+  .key-status.warn { background: var(--amber-dim); color: var(--amber); }
+  .key-status .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  .info-box {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px 16px;
+    font-size: 13px; color: var(--text3); line-height: 1.65;
+  }
+
+  .loading-row { display: flex; align-items: center; gap: 10px; color: var(--text3); font-size: 14px; }
+  .dots { display: flex; gap: 4px; }
+  .dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--text3); animation: db 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes db { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+
+  .divider { height: 0.5px; background: var(--border); margin: 20px 0; }
+
+  /* Debug log panel */
+  .debug-panel {
+    background: #111;
+    border: 1px solid #333;
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-top: 16px;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    color: #8f8;
+    max-height: 200px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    display: none;
+  }
+  .debug-panel.visible { display: block; }
+
+  /* ===== TODO PHYSICS INBOX ===== */
+  #screen-todo {
+    background: #F7F6F3;
+    padding: 0;
+    overflow: hidden;
+  }
+  #screen-todo.active {
+    display: flex !important;
+    flex-direction: column;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .todo-top-bar {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px 12px;
+    background: #F7F6F3;
+    border-bottom: 1px solid rgba(55,53,47,0.1);
+    flex-shrink: 0;
+  }
+  .todo-add-input {
+    flex: 1;
+    padding: 10px 14px;
+    background: #fff;
+    border: 1px solid rgba(55,53,47,0.18);
+    border-radius: 8px;
+    color: #37352F;
+    font-size: 14px;
+    font-family: -apple-system, sans-serif;
+    outline: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s;
+  }
+  .todo-add-input::placeholder { color: #9B9A97; }
+  .todo-add-input:focus { border-color: #37352F; }
+  .todo-add-btn {
+    width: 40px; height: 40px;
+    border-radius: 8px;
+    background: #37352F;
+    border: none; color: #fff;
+    font-size: 24px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    transition: opacity 0.15s;
+    font-family: -apple-system, sans-serif;
+  }
+  .todo-add-btn:active { opacity: 0.7; }
+
+  #todo-physics-space {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+    background: #F7F6F3;
+    min-height: 300px;
+  }
+
+  .todo-card {
+    position: absolute;
+    width: 150px;
+    height: 70px;
+    background: #fff;
+    border-radius: 5px;
+    border: 2px solid #37352F;
+    padding: 10px 13px;
+    font-size: 13px;
+    color: #37352F;
+    font-family: -apple-system, sans-serif;
+    line-height: 1.45;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    will-change: transform;
+    transform-origin: 0 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+    filter: url(#sketchy);
+  }
+  .todo-card.dragging {
+    cursor: grabbing;
+    z-index: 10;
+    filter: url(#sketchy-drag);
+  }
+  .todo-card.trashing {
+    transition: transform 0.22s ease-in, opacity 0.22s ease-in;
+    opacity: 0;
+    transform: scale(0.4) !important;
+    pointer-events: none;
+  }
+
+  #todo-trash {
+    position: absolute;
+    bottom: 20px; right: 20px;
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.9);
+    border: 1.5px solid rgba(55,53,47,0.14);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 2px 8px rgba(55,53,47,0.1);
+    pointer-events: none;
+    transition: all 0.18s;
+    z-index: 5;
+  }
+  #todo-trash.active {
+    background: #FFDDD9;
+    border-color: #E03E3E;
+    transform: scale(1.18);
+  }
+
+  #todo-gravity-btn {
+    position: absolute;
+    top: 12px; right: 12px;
+    padding: 5px 11px;
+    background: rgba(255,255,255,0.88);
+    border: 1px solid rgba(55,53,47,0.14);
+    border-radius: 20px;
+    font-size: 11px; color: #9B9A97;
+    cursor: pointer;
+    font-family: -apple-system, sans-serif;
+    z-index: 5;
+    transition: all 0.15s;
+  }
+  #todo-gravity-btn.active { color: #37352F; border-color: rgba(55,53,47,0.3); }
+
+  .todo-empty {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #9B9A97;
+    font-size: 14px;
+    font-family: -apple-system, sans-serif;
+    line-height: 2;
+    pointer-events: none;
+  }
+
+  /* Edit modal */
+  #todo-edit-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(55,53,47,0.35);
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  #todo-edit-modal.open { display: flex; }
+  .todo-edit-box {
+    background: #fff;
+    border-radius: 12px;
+    padding: 22px 20px 18px;
+    width: 100%; max-width: 320px;
+    box-shadow: 0 12px 40px rgba(55,53,47,0.22);
+  }
+  .todo-edit-box h4 {
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.07em; text-transform: uppercase;
+    color: #9B9A97; margin-bottom: 12px;
+    font-family: -apple-system, sans-serif;
+  }
+  #todo-edit-textarea {
+    width: 100%; min-height: 88px;
+    padding: 11px 13px;
+    background: #F7F6F3;
+    border: 1px solid rgba(55,53,47,0.16);
+    border-radius: 8px;
+    font-size: 15px; color: #37352F;
+    font-family: -apple-system, sans-serif;
+    resize: none; outline: none; line-height: 1.55;
+  }
+  #todo-edit-textarea:focus { border-color: #37352F; }
+  .todo-edit-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .todo-edit-save {
+    flex: 1; padding: 11px;
+    background: #37352F; color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 500;
+    font-family: -apple-system, sans-serif; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .todo-edit-save:active { opacity: 0.8; }
+  .todo-edit-cancel {
+    padding: 11px 16px;
+    background: transparent; color: #9B9A97;
+    border: 1px solid rgba(55,53,47,0.16);
+    border-radius: 8px; font-size: 14px;
+    font-family: -apple-system, sans-serif; cursor: pointer;
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">AI Note Taker</div>
+      <div class="topbar-sub" id="topbar-sub">设置 API Key 后开始使用</div>
+    </div>
+    <button style="background:transparent;border:1px solid var(--border2);color:var(--text3);font-size:11px;padding:4px 10px;border-radius:20px;font-family:monospace;cursor:pointer;" onclick="toggleDebug()">debug</button>
+  </div>
+
+  <div class="content">
+
+    <!-- RECORD SCREEN -->
+    <div class="screen active" id="screen-record">
+      <div class="mode-row">
+        <button class="mode-pill active" id="pill-meeting" onclick="setMode('meeting')">会议</button>
+        <button class="mode-pill" id="pill-idea" onclick="setMode('idea')">灵感</button>
+      </div>
+      <div class="lang-row">
+        <span class="lang-label">语言</span>
+        <button class="lang-pill active" id="lang-zh" onclick="setLang('zh')">中文</button>
+        <button class="lang-pill" id="lang-ja" onclick="setLang('ja')">日文</button>
+        <button class="lang-pill" id="lang-en" onclick="setLang('en')">英文</button>
+        <button class="lang-pill" id="lang-multi" onclick="setLang('multi')">混合</button>
+      </div>
+
+      <div class="record-center">
+        <div class="timer" id="timer">00:00</div>
+        <div class="rec-ring" id="rec-ring" onclick="toggleRecord()">
+          <!-- Idle: play triangle ▶ -->
+          <svg class="rec-shape-idle" viewBox="0 0 40 40" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="13,9 31,20 13,31" fill="#37352F"/>
+          </svg>
+          <!-- Recording: stop square ■ -->
+          <svg class="rec-shape-stop" viewBox="0 0 40 40" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="10" y="10" width="20" height="20" rx="3" fill="#37352F"/>
+          </svg>
+          <!-- Done: checkmark ✓ -->
+          <svg class="rec-shape-done" viewBox="0 0 40 40" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polyline points="7,21 16,30 33,11" stroke="#37352F" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <!-- Processing: animated dots -->
+          <div class="rec-dots">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="rec-label" id="rec-label">点击开始录音</div>
+        <button class="pause-btn" id="pause-btn" onclick="togglePause()">⏸ 暂停</button>
+      </div>
+
+      <div class="section-label">转写内容</div>
+      <div class="transcript-box" id="transcript-box">
+        <span class="placeholder">录音结束后自动转写，支持中英日混合</span>
+      </div>
+
+      <button class="btn-primary" id="process-btn" disabled onclick="processNote()">用 AI 整理笔记</button>
+
+      <div id="note-output" style="margin-top: 20px; display: none;"></div>
+
+      <div class="debug-panel" id="debug-panel"></div>
+    </div>
+
+    <!-- TODO SCREEN -->
+    <div class="screen" id="screen-todo">
+      <div class="todo-top-bar">
+        <input class="todo-add-input" id="todo-input" placeholder="手动新增待办..." type="text" />
+        <button class="todo-add-btn" onclick="addManualTodo()" aria-label="新增">+</button>
+      </div>
+      <div id="todo-physics-space">
+        <div id="todo-trash">🗑</div>
+        <button id="todo-gravity-btn" onclick="requestGravity()">摇一摇</button>
+      </div>
+    </div>
+
+    <!-- HISTORY SCREEN -->
+    <div class="screen" id="screen-history">
+      <div id="history-list"></div>
+    </div>
+
+    <!-- SETTINGS SCREEN -->
+    <div class="screen" id="screen-settings">
+      <div class="settings-block">
+        <div class="settings-block-title">API Keys</div>
+        <div style="margin-bottom: 14px;">
+          <div class="input-label">Deepgram API Key</div>
+          <input class="settings-input" type="password" id="dg-key" placeholder="输入 Deepgram Key..." autocomplete="off" />
+          <div class="input-hint">语音转文字 + 说话人识别 · deepgram.com</div>
+        </div>
+        <div style="margin-bottom: 16px;">
+          <div class="input-label">Anthropic API Key</div>
+          <input class="settings-input" type="password" id="ant-key" placeholder="sk-ant-..." autocomplete="off" />
+          <div class="input-hint">AI 笔记整理 · console.anthropic.com</div>
+        </div>
+        <button class="btn-primary" onclick="saveKeys()">保存</button>
+        <div id="key-status-box" style="display:none;"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="settings-block">
+        <div class="settings-block-title">自动备份到 Google Sheet（可选）</div>
+        <div style="margin-bottom: 14px;">
+          <div class="input-label">Google Apps Script URL</div>
+          <input class="settings-input" type="text" id="gsheet-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" style="font-size:12px;" />
+          <div class="input-hint">填入后，每次整理完笔记会自动同步到你的 Google Sheet</div>
+        </div>
+        <button class="btn-primary" onclick="saveGSheetUrl()">保存</button>
+        <div id="gsheet-status-box" style="display:none;"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="settings-block">
+        <div class="settings-block-title">说明</div>
+        <div class="info-box">
+          API Key 仅保存在你的手机浏览器本地（localStorage），不经过任何第三方服务器。<br><br>
+          录音时请保持屏幕常亮。锁屏会暂停录音。<br><br>
+          建议使用 Safari（iOS）或 Chrome 打开。
+        </div>
+      </div>
+
+      <div class="settings-block">
+        <div class="settings-block-title">添加到主屏幕</div>
+        <div class="info-box">
+          Safari → 底部分享按钮 → 「添加到主屏幕」<br>
+          下次直接从主屏幕图标打开，像 App 一样使用。
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="nav-record" onclick="showTab('record')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+      录音
+    </button>
+    <button class="nav-item" id="nav-history" onclick="showTab('history')">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      历史
+    </button>
+    <button class="nav-item" id="nav-settings" onclick="showTab('settings')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+      设置
+    </button>
+    <button class="nav-item" id="nav-todo" onclick="showTab('todo')">
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      待办
+    </button>
+  </nav>
+</div>
+
+<!-- SVG filters for sketchy hand-drawn card border effect -->
+<svg style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
+  <defs>
+    <filter id="sketchy" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="sketchy-drag" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+      <feDropShadow dx="3" dy="5" stdDeviation="4" flood-color="rgba(55,53,47,0.18)"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="todo-edit-modal">
+  <div class="todo-edit-box">
+    <h4>编辑待办</h4>
+    <textarea id="todo-edit-textarea" rows="4"></textarea>
+    <div class="todo-edit-actions">
+      <button class="todo-edit-save" onclick="saveEditTodo()">保存</button>
+      <button class="todo-edit-cancel" onclick="closeEditModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STATE =====
+let currentMode = 'meeting';
+let currentLang = localStorage.getItem('meeting_lang') || 'zh';
+let isRecording = false;
+let mediaRecorder = null;
+let audioChunks = [];
+let timerInterval = null;
+let seconds = 0;
+let transcriptData = [];   // Final merged transcript segments
+let currentNote = null;
+const STAGS = ['s0','s1','s2','s3'];
+let debugVisible = false;
+
+// ===== SEGMENTED RECORDING STATE =====
+const SEGMENT_DURATION = 25 * 60; // 25 minutes per segment (safe margin under Whisper's ~20min processing limit)
+let segmentTimer = null;           // Interval that checks if we need to auto-split
+let completedSegments = [];        // Array of { text: string, segNum: number, status: 'ok'|'failed'|'pending' }
+let currentSegNum = 0;
+let micStream = null;              // Keep mic stream alive across segments
+let selectedMimeType = '';
+let isAutoSplitting = false;       // Flag to prevent user interaction during auto-split
+let isPaused = false;              // MediaRecorder is paused (intervals also frozen)
+let pendingTranscriptions = 0;     // Track in-flight transcriptions
+
+// ===== DEBUG LOGGING =====
+function log(msg) {
+  console.log('[AI-Note]', msg);
+  const panel = document.getElementById('debug-panel');
+  if (panel) {
+    const time = new Date().toLocaleTimeString();
+    panel.textContent += `[${time}] ${msg}\n`;
+    panel.scrollTop = panel.scrollHeight;
+  }
+}
+
+function toggleDebug() {
+  debugVisible = !debugVisible;
+  document.getElementById('debug-panel').classList.toggle('visible', debugVisible);
+}
+
+// ===== UTILS =====
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function escHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== NAVIGATION =====
+function showTab(tab) {
+  if (tab !== 'todo') pausePhysics();
+  ['record','history','settings','todo'].forEach(t => {
+    document.getElementById('screen-'+t).classList.toggle('active', t===tab);
+    document.getElementById('nav-'+t).classList.toggle('active', t===tab);
+  });
+  if (tab === 'history') renderHistory();
+  if (tab === 'todo') {
+    if (physicsInitialized) {
+      resumePhysics();
+    } else {
+      initPhysics(); // immediate — no delay, min-height:300px ensures dimensions exist
+    }
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('pill-meeting').classList.toggle('active', mode==='meeting');
+  document.getElementById('pill-idea').classList.toggle('active', mode==='idea');
+}
+
+function togglePause() {
+  if (!isRecording || isAutoSplitting) return;
+
+  if (!isPaused) {
+    // === PAUSE ===
+    mediaRecorder.pause();
+    clearInterval(timerInterval);   // freeze timer — seconds stops incrementing
+    clearInterval(segmentTimer);    // freeze segment split check
+    isPaused = true;
+    document.getElementById('rec-ring').classList.add('paused');
+    document.getElementById('pause-btn').textContent = '▶ 继续';
+    document.getElementById('rec-label').textContent = '已暂停 · 点击继续录音';
+    log('Recording paused at ' + seconds + 's');
+  } else {
+    // === RESUME ===
+    mediaRecorder.resume();
+    timerInterval = setInterval(updateTimer, 1000);   // resume timer from where it left off
+    segmentTimer  = setInterval(checkSegmentSplit, 5000); // resume split check
+    isPaused = false;
+    document.getElementById('rec-ring').classList.remove('paused');
+    document.getElementById('pause-btn').textContent = '⏸ 暂停';
+    // Restore appropriate label (mirrors what updateTimer / startFullRecording sets)
+    if (currentSegNum > 0 || completedSegments.length > 0) {
+      document.getElementById('rec-label').textContent = '录音中 · 第' + (currentSegNum + 1) + '段 · 点击停止';
+    } else {
+      document.getElementById('rec-label').textContent = '录音中 · 点击停止';
+    }
+    log('Recording resumed at ' + seconds + 's');
+  }
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('meeting_lang', lang);
+  ['zh','ja','en','multi'].forEach(function(l) {
+    var el = document.getElementById('lang-' + l);
+    if (el) el.classList.toggle('active', l === lang);
+  });
+}
+
+// ===== TIMER =====
+function updateTimer() {
+  seconds++;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  document.getElementById('timer').textContent = pad(m) + ':' + pad(s);
+
+  // Show segment info if multi-segment
+  if (currentSegNum > 0 || completedSegments.length > 0) {
+    const segLabel = '第' + (currentSegNum + 1) + '段';
+    document.getElementById('rec-label').textContent = '录音中 · ' + segLabel + ' · 点击停止';
+  }
+}
+
+// ===== RECORDING WITH AUTO-SEGMENTATION =====
+
+async function toggleRecord() {
+  if (isAutoSplitting) return; // Don't allow toggle during auto-split
+
+  const dgKey = localStorage.getItem('dg_key');
+  const antKey = localStorage.getItem('ant_key');
+  if (!dgKey || !antKey) {
+    showTab('settings');
+    return;
+  }
+
+  if (!isRecording) {
+    await startFullRecording();
+  } else {
+    await stopFullRecording();
+  }
+}
+
+async function startFullRecording() {
+  try {
+    // Check if there's an unsaved transcript
+    const draft = localStorage.getItem('draft_transcript');
+    if (draft || (transcriptData.length > 0 && transcriptData[0].words.length > 1)) {
+      if (!confirm('当前有未整理的转写内容，开始新录音会覆盖。确定要继续吗？\n\n（转写内容已自动备份到Google Sheet）')) {
+        return;
+      }
+    }
+
+    log('=== Starting new recording session ===');
+
+    // Reset all state
+    completedSegments = [];
+    transcriptData = [];
+    currentSegNum = 0;
+    pendingTranscriptions = 0;
+    audioChunks = [];
+    seconds = 0;
+    localStorage.removeItem('draft_transcript');
+
+    // Get mic access
+    log('Requesting microphone access...');
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    log('Microphone access granted.');
+
+    // Detect MIME type
+    const typesToTry = [
+      'audio/webm;codecs=opus', 'audio/webm',
+      'audio/mp4', 'audio/aac',
+      'audio/ogg;codecs=opus', 'audio/ogg'
+    ];
+    selectedMimeType = '';
+    for (const t of typesToTry) {
+      if (MediaRecorder.isTypeSupported(t)) {
+        selectedMimeType = t;
+        break;
+      }
+    }
+    log('Selected MIME type: ' + (selectedMimeType || '(browser default)'));
+
+    // Start first segment
+    startNewSegment();
+
+    isRecording = true;
+    isPaused = false;
+    timerInterval = setInterval(updateTimer, 1000);
+    document.getElementById('rec-ring').classList.add('recording');
+    document.getElementById('rec-label').textContent = '录音中 · 点击停止';
+    document.getElementById('pause-btn').textContent = '⏸ 暂停';
+    document.getElementById('pause-btn').classList.add('visible');
+    document.getElementById('transcript-box').innerHTML = '<span class="placeholder">录音中，停止后自动转写...</span>';
+    document.getElementById('process-btn').disabled = true;
+    document.getElementById('note-output').style.display = 'none';
+
+    // Start segment auto-split timer — check every 5 seconds
+    segmentTimer = setInterval(checkSegmentSplit, 5000);
+
+    // Keep screen awake
+    if (navigator.wakeLock) {
+      try { await navigator.wakeLock.request('screen'); log('Wake lock acquired'); }
+      catch(e) { log('Wake lock failed: ' + e.message); }
+    }
+  } catch(e) {
+    log('RECORD START ERROR: ' + e.message);
+    alert('无法访问麦克风：' + e.message);
+  }
+}
+
+function startNewSegment() {
+  audioChunks = [];
+
+  const options = selectedMimeType ? { mimeType: selectedMimeType } : {};
+  mediaRecorder = new MediaRecorder(micStream, options);
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) audioChunks.push(e.data);
+  };
+
+  mediaRecorder.onerror = (e) => {
+    log('MediaRecorder ERROR in segment ' + currentSegNum + ': ' + (e.error?.message || 'unknown'));
+  };
+
+  mediaRecorder.start(10000); // 10s timeslice: ondataavailable fires every 10s, ensuring data is in audioChunks before onstop fires
+  log('Segment ' + currentSegNum + ' started recording');
+}
+
+function checkSegmentSplit() {
+  if (!isRecording || !mediaRecorder) return;
+
+  // Calculate how long the CURRENT segment has been recording
+  // Total seconds minus sum of all completed segment durations
+  const completedDuration = completedSegments.reduce((sum, s) => sum + (s.duration || 0), 0);
+  const currentSegDuration = seconds - completedDuration;
+
+  if (currentSegDuration >= SEGMENT_DURATION) {
+    log('Segment ' + currentSegNum + ' reached ' + SEGMENT_DURATION + 's, auto-splitting...');
+    autoSplitSegment();
+  }
+}
+
+async function autoSplitSegment() {
+  if (isAutoSplitting) return;
+  isAutoSplitting = true;
+
+  const segNum = currentSegNum;
+  log('Auto-splitting: stopping segment ' + segNum);
+
+  // Show user feedback
+  document.getElementById('rec-label').textContent = '自动分段中...请勿操作';
+
+  // Stop current recorder and wait for data
+  const splitPromise = new Promise((resolve) => {
+    mediaRecorder.onstop = () => {
+      // Yield to the event loop so any final ondataavailable events finish firing
+      // before we snapshot audioChunks (guards against browser event-ordering quirks)
+      setTimeout(() => {
+        log('Segment ' + segNum + ' stopped for split. Chunks: ' + audioChunks.length);
+
+        // Save this segment's audio for transcription
+        const segChunks = [...audioChunks];
+        const completedDuration = completedSegments.reduce((sum, s) => sum + (s.duration || 0), 0);
+        const segDuration = seconds - completedDuration;
+
+        completedSegments.push({
+          segNum: segNum,
+          text: '',
+          status: 'pending',
+          duration: segDuration
+        });
+
+        // Start transcribing this segment in background (don't await)
+        transcribeSegment(segChunks, segNum);
+
+        resolve();
+      }, 0);
+    };
+    mediaRecorder.stop();
+  });
+
+  await splitPromise;
+
+  // Immediately start next segment (mic stream is still open!)
+  currentSegNum++;
+  startNewSegment();
+
+  document.getElementById('rec-label').textContent = '录音中 · 第' + (currentSegNum + 1) + '段 · 点击停止';
+  isAutoSplitting = false;
+  log('Auto-split complete. Now recording segment ' + currentSegNum);
+}
+
+async function stopFullRecording() {
+  isRecording = false;
+  isPaused = false;
+  clearInterval(timerInterval);
+  clearInterval(segmentTimer);
+
+  // If mediaRecorder was paused, resume it first so stop() fires correctly
+  if (mediaRecorder && mediaRecorder.state === 'paused') {
+    mediaRecorder.resume();
+  }
+
+  document.getElementById('pause-btn').classList.remove('visible');
+  document.getElementById('rec-ring').classList.remove('recording', 'paused');
+  document.getElementById('rec-ring').classList.add('processing');
+  document.getElementById('rec-label').textContent = '转写中，请稍候...';
+  document.getElementById('rec-label').className = 'rec-label';
+
+  log('=== Stopping recording session ===');
+  log('Total segments so far: ' + completedSegments.length + ' + 1 current');
+
+  // Stop current recorder
+  const stopPromise = new Promise((resolve) => {
+    mediaRecorder.onstop = () => {
+      // Yield so any final ondataavailable fires before we read audioChunks
+      setTimeout(resolve, 0);
+    };
+    mediaRecorder.stop();
+  });
+
+  await stopPromise;
+  log('Final segment ' + currentSegNum + ' stopped. Chunks: ' + audioChunks.length);
+
+  // Stop mic
+  if (micStream) {
+    micStream.getTracks().forEach(t => {
+      t.stop();
+      log('Mic track stopped');
+    });
+    micStream = null;
+  }
+
+  // Handle final segment
+  if (audioChunks.length === 0 && completedSegments.length === 0) {
+    document.getElementById('transcript-box').innerHTML = '<span style="color:var(--red)">录音失败：没有录到音频数据</span>';
+    document.getElementById('rec-label').textContent = '点击重新录音';
+    return;
+  }
+
+  // Transcribe the final segment
+  if (audioChunks.length > 0) {
+    const completedDuration = completedSegments.reduce((sum, s) => sum + (s.duration || 0), 0);
+    const segDuration = seconds - completedDuration;
+
+    completedSegments.push({
+      segNum: currentSegNum,
+      text: '',
+      status: 'pending',
+      duration: segDuration
+    });
+
+    // Show progress
+    updateTranscriptProgress();
+    await transcribeSegment([...audioChunks], currentSegNum);
+  }
+
+  // Wait for all pending transcriptions to complete
+  await waitForAllTranscriptions();
+
+  // Merge all segments and display
+  mergeAndDisplayTranscripts();
+}
+
+function updateTranscriptProgress() {
+  const total = completedSegments.length;
+  const done = completedSegments.filter(s => s.status !== 'pending').length;
+  const failed = completedSegments.filter(s => s.status === 'failed').length;
+
+  let html = '<div class="loading-row"><div class="dots"><span></span><span></span><span></span></div> ';
+  if (total === 1) {
+    html += '上传音频，多语言转写中...';
+  } else {
+    html += '转写中：' + done + '/' + total + ' 段完成';
+    if (failed > 0) html += '（' + failed + ' 段失败）';
+    html += '...';
+  }
+  html += '</div>';
+
+  // Also show already-completed segment transcripts
+  const okSegs = completedSegments.filter(s => s.status === 'ok' && s.text);
+  if (okSegs.length > 0) {
+    html += '<div style="margin-top:12px;font-size:13px;color:var(--text3);">已完成的段落：</div>';
+    okSegs.forEach(s => {
+      html += '<div style="font-size:13px;line-height:1.6;color:var(--text2);margin-top:6px;padding:8px;background:var(--surface);border-radius:8px;">';
+      html += '<span style="color:var(--text3);font-size:11px;">第' + (s.segNum + 1) + '段</span><br>';
+      html += escHtml(s.text.substring(0, 200)) + (s.text.length > 200 ? '...' : '');
+      html += '</div>';
+    });
+  }
+
+  document.getElementById('transcript-box').innerHTML = html;
+}
+
+async function transcribeSegment(chunks, segNum) {
+  pendingTranscriptions++;
+  const actualType = chunks[0]?.type || selectedMimeType || 'audio/webm';
+  const blob = new Blob(chunks, { type: actualType });
+  const contentType = actualType.split(';')[0].trim();
+
+  log('Transcribing segment ' + segNum + ': size=' + blob.size + ' type=' + contentType);
+
+  const dgKey = localStorage.getItem('dg_key');
+
+  // Single targeted Deepgram call using user-selected language.
+  // No fallbacks, no multi-pass — one call, one result, accurate for the chosen language.
+  const dgParams = new URLSearchParams({
+    model: 'nova-3',
+    language: currentLang,
+    diarize: 'true',
+    punctuate: 'true',
+    smart_format: 'true'
+  });
+  const dgUrl = 'https://api.deepgram.com/v1/listen?' + dgParams.toString();
+
+  try {
+    const res = await fetch(dgUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Token ' + dgKey,
+        'Content-Type': contentType
+      },
+      body: blob
+    });
+
+    log('Segment ' + segNum + ' Deepgram response: ' + res.status + ' (lang=' + currentLang + ')');
+
+    if (!res.ok) {
+      const data = await res.json();
+      const errMsg = data.err_msg || data.error || JSON.stringify(data);
+      log('Segment ' + segNum + ' Deepgram ERROR: ' + errMsg);
+      throw new Error(errMsg);
+    }
+
+    const data = await res.json();
+    let text = data.results?.channels?.[0]?.alternatives?.[0]?.transcript || '';
+    log('Segment ' + segNum + ' transcript: ' + text.length + ' chars');
+
+    // Update segment
+    const seg = completedSegments.find(s => s.segNum === segNum);
+    if (seg) {
+      seg.text = text;
+      seg.status = 'ok';
+    }
+  } catch(e) {
+    log('Segment ' + segNum + ' transcription FAILED: ' + e.message);
+    const seg = completedSegments.find(s => s.segNum === segNum);
+    if (seg) {
+      seg.status = 'failed';
+      seg.error = e.message;
+    }
+  }
+
+  pendingTranscriptions--;
+  updateTranscriptProgress();
+}
+
+async function waitForAllTranscriptions() {
+  log('Waiting for all transcriptions to complete...');
+  let waitCount = 0;
+  while (pendingTranscriptions > 0 || completedSegments.some(s => s.status === 'pending')) {
+    await new Promise(r => setTimeout(r, 500));
+    waitCount++;
+    if (waitCount > 720) { // 360 seconds max wait (6 minutes — enough for 25min audio on slow networks)
+      log('WARNING: Timeout waiting for transcriptions');
+      break;
+    }
+  }
+  log('All transcriptions completed or timed out');
+}
+
+function mergeAndDisplayTranscripts() {
+  // Sort segments by segNum and merge texts
+  completedSegments.sort((a, b) => a.segNum - b.segNum);
+
+  const allTexts = [];
+  const failedSegs = [];
+
+  const pendingSegs = [];
+  completedSegments.forEach(s => {
+    if (s.status === 'ok' && s.text.trim()) {
+      allTexts.push(s.text);
+    } else if (s.status === 'failed') {
+      failedSegs.push(s.segNum + 1);
+    } else if (s.status === 'pending') {
+      pendingSegs.push(s.segNum + 1);
+      log('WARNING: Segment ' + (s.segNum + 1) + ' still pending at merge time — skipped!');
+    }
+  });
+
+  const fullText = allTexts.join(' ');
+
+  if (!fullText.trim() && failedSegs.length === 0) {
+    document.getElementById('transcript-box').innerHTML = '<span class="placeholder">未检测到语音内容</span>';
+    document.getElementById('rec-label').textContent = '点击重新录音';
+    return;
+  }
+
+  // Store for Claude processing
+  transcriptData = [{ speaker: 0, words: fullText.split(' ') }];
+
+  // Build display
+  let html = '';
+  if (completedSegments.length > 1) {
+    html += '<div style="font-size:11px;color:var(--text3);margin-bottom:8px;">共 ' + completedSegments.length + ' 段录音';
+    if (failedSegs.length > 0) {
+      html += ' · <span style="color:var(--red);">第 ' + failedSegs.join(', ') + ' 段转写失败</span>';
+    }
+    html += '</div>';
+  }
+  html += '<div style="font-size:14px;line-height:1.7;color:var(--text2);">' + escHtml(fullText) + '</div>';
+
+  if (failedSegs.length > 0) {
+    html += '<div style="margin-top:10px;font-size:12px;color:var(--amber);background:var(--amber-dim);padding:10px;border-radius:8px;">⚠️ 第 ' + failedSegs.join(', ') + ' 段转写失败（可能超时），但其他段落已保存。已成功转写的内容不受影响。</div>';
+  }
+  if (pendingSegs.length > 0) {
+    html += '<div style="margin-top:10px;font-size:12px;color:var(--red);background:var(--red-dim);padding:10px;border-radius:8px;">⚠️ 第 ' + pendingSegs.join(', ') + ' 段因等待超时未收到结果，内容缺失。请检查网络连接后重试。</div>';
+  }
+
+  document.getElementById('transcript-box').innerHTML = html;
+
+  if (fullText.trim()) {
+    document.getElementById('process-btn').disabled = false;
+    // Switch to DONE state — green ring, no click action
+    document.getElementById('rec-ring').classList.remove('processing');
+    document.getElementById('rec-ring').classList.add('done');
+    document.getElementById('rec-label').textContent = '✓ 转写完成 · 请点击下方按钮整理笔记';
+    document.getElementById('rec-label').className = 'rec-label done-label';
+  } else {
+    document.getElementById('rec-ring').classList.remove('processing');
+    document.getElementById('rec-label').textContent = '转写失败 · 点击重新录音';
+    document.getElementById('rec-label').className = 'rec-label';
+  }
+
+  log('Merged transcript: ' + fullText.length + ' chars from ' + allTexts.length + ' segments');
+
+  // === AUTO-SAVE: immediately persist transcript to localStorage + Google Sheet ===
+  if (fullText.trim()) {
+    const draft = {
+      mode: currentMode,
+      date: new Date().toISOString(),
+      transcript: transcriptData,
+      segmentCount: completedSegments.length,
+      rawText: fullText,
+      status: 'transcript_only' // Not yet processed by Claude
+    };
+    localStorage.setItem('draft_transcript', JSON.stringify(draft));
+    log('Draft transcript auto-saved to localStorage');
+
+    // Also sync raw transcript to Google Sheet as backup
+    syncTranscriptBackup(draft);
+  }
+}
+
+async function syncTranscriptBackup(draft) {
+  const url = localStorage.getItem('gsheet_url');
+  if (!url) return;
+  try {
+    log('Syncing raw transcript backup to Google Sheet...');
+    const backupNote = {
+      mode: draft.mode,
+      date: draft.date,
+      title: '【未整理】' + new Date().toLocaleTimeString(),
+      transcript: draft.transcript,
+      speakers: '',
+      decisions: [],
+      todos: [],
+      keyPoints: [],
+      coreIdea: '',
+      extensions: [],
+      notes: ['⚠️ 这条是自动备份的原始转写，尚未经过AI整理']
+    };
+    await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(backupNote)
+    });
+    log('Transcript backup sent to Google Sheet');
+  } catch(e) {
+    log('Transcript backup sync failed: ' + e.message);
+  }
+}
+
+// ===== AI NOTE PROCESSING =====
+async function processNote() {
+  if (!transcriptData.length) return;
+  const antKey = localStorage.getItem('ant_key');
+  if (!antKey) {
+    alert('请先设置 Anthropic API Key');
+    return;
+  }
+
+  const btn = document.getElementById('process-btn');
+  btn.disabled = true;
+  btn.textContent = '整理中...';
+  const out = document.getElementById('note-output');
+  out.style.display = 'block';
+  out.innerHTML = '<div class="loading-row" style="margin-top:8px"><div class="dots"><span></span><span></span><span></span></div> Claude 正在整理...</div>';
+
+  const txt = transcriptData.map(s => s.words.join(' ')).join('\n');
+  log('Sending to Claude. Transcript length: ' + txt.length);
+
+  const prompt = currentMode === 'meeting'
+    ? '以下是一段会议录音的转写文本。请你：\n1. 根据上下文、语气、话题切换来智能识别不同说话人（标记为说话人A、说话人B等）\n2. 用中文整理成结构化会议笔记\n\n严格规则：todos只填原文中明确说到要做的事，禁止推断或编造，每条5-10字，无则空数组。\n\n仅输出JSON，不要加任何说明或markdown格式：\n{"title":"简短标题（10字内）","speakers":"识别到N位说话人","decisions":["决策1","决策2"],"todos":["5-10字的具体待办"],"keyPoints":["要点1"]}\n\n转写文本：\n' + txt
+    : '以下是一段灵感/想法录音的转写文本。请用中文整理，仅输出JSON，不要加任何说明或markdown格式：\n严格规则：todos只填原文中明确说到要做的事，禁止推断或编造，每条5-10字，无则空数组。\n{"title":"简短标题（10字内）","coreIdea":"核心想法一句话","extensions":["延伸1","延伸2"],"todos":["5-10字的具体待办（原文明确提及才填，否则空数组）"],"notes":["备注1"]}\n\n转写文本：\n' + txt;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': antKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 2000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    log('Claude response status: ' + res.status);
+    const data = await res.json();
+
+    if (!res.ok) {
+      const errMsg = data.error?.message || JSON.stringify(data);
+      log('Claude ERROR: ' + errMsg);
+      throw new Error(errMsg);
+    }
+
+    const raw = data.content?.[0]?.text || '';
+    log('Claude raw output: ' + raw.substring(0, 200));
+
+    const clean = raw.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    currentNote = { ...parsed, mode: currentMode, date: new Date().toISOString(), transcript: transcriptData, segmentCount: completedSegments.length };
+    renderNote(parsed, out);
+    saveToHistory(currentNote);
+    // Auto-push todos to inbox
+    if (parsed.todos && parsed.todos.length) {
+      addTodosToInbox(parsed.todos);
+      log('Auto-added ' + parsed.todos.length + ' todos to inbox');
+    }
+    localStorage.removeItem('draft_transcript'); // Clear draft — note is now properly saved
+    btn.textContent = '已整理完成';
+    log('Note processed successfully: ' + (parsed.title || 'untitled'));
+  } catch(e) {
+    log('Process note FAILED: ' + e.message);
+    out.innerHTML = '<div style="color:var(--red);font-size:14px;margin-top:8px">整理失败：' + escHtml(e.message) + '</div>';
+    btn.disabled = false;
+    btn.textContent = '用 AI 整理笔记';
+  }
+}
+
+function renderNote(p, el) {
+  let h = '';
+  if (currentMode === 'meeting') {
+    if (p.speakers) {
+      h += '<div class="note-section"><h3>参与者</h3><p>' + escHtml(p.speakers) + '</p></div>';
+    }
+    h += noteSection('核心决策', p.decisions || [], 'ul');
+    h += noteSection('待办 / 跟进', p.todos || [], 'ul');
+    h += noteSection('关键讨论点', p.keyPoints || [], 'ul');
+  } else {
+    h += '<div class="note-section"><h3>核心想法</h3><p>' + escHtml(p.coreIdea || '') + '</p></div>';
+    h += noteSection('延伸方向', p.extensions || [], 'ul');
+    h += noteSection('备注', p.notes || [], 'ul');
+  }
+  h += '<div class="btn-row"><button class="btn-ghost" onclick="copyNote()">复制</button><button class="btn-ghost" onclick="resetRecord()">新录音</button></div>';
+  el.innerHTML = h;
+}
+
+function noteSection(title, items) {
+  if (!items.length) return '';
+  return '<div class="note-section"><h3>' + escHtml(title) + '</h3><ul>' + items.map(i => '<li>' + escHtml(i) + '</li>').join('') + '</ul></div>';
+}
+
+// ===== COPY / RESET =====
+function copyNote() {
+  if (!currentNote) return;
+  let t = (currentNote.title || '笔记') + '\n\n';
+  if (currentNote.mode === 'meeting') {
+    if (currentNote.speakers) t += '【参与者】\n' + currentNote.speakers + '\n\n';
+    t += '【核心决策】\n' + (currentNote.decisions || []).map(d => '• ' + d).join('\n');
+    t += '\n\n【待办/跟进】\n' + (currentNote.todos || []).map(d => '• ' + d).join('\n');
+    t += '\n\n【关键讨论点】\n' + (currentNote.keyPoints || []).map(d => '• ' + d).join('\n');
+  } else {
+    t += '【核心想法】\n' + (currentNote.coreIdea || '');
+    t += '\n\n【延伸方向】\n' + (currentNote.extensions || []).map(d => '• ' + d).join('\n');
+    t += '\n\n【备注】\n' + (currentNote.notes || []).map(d => '• ' + d).join('\n');
+  }
+  navigator.clipboard.writeText(t).then(() => alert('已复制')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    alert('已复制');
+  });
+}
+
+function resetRecord() {
+  // Check if there's unsaved transcript
+  const hasDraft = localStorage.getItem('draft_transcript');
+  const hasTranscript = transcriptData.length > 0 && transcriptData[0].words.length > 1;
+  if (hasDraft || hasTranscript) {
+    if (!confirm('当前有未整理的转写内容，确定要清除吗？\n\n（转写内容已自动备份到Google Sheet）')) {
+      return;
+    }
+  }
+  localStorage.removeItem('draft_transcript');
+  transcriptData = [];
+  completedSegments = [];
+  currentNote = null;
+  currentSegNum = 0;
+  seconds = 0;
+  document.getElementById('timer').textContent = '00:00';
+  document.getElementById('transcript-box').innerHTML = '<span class="placeholder">录音结束后自动转写，支持中英日混合</span>';
+  document.getElementById('note-output').style.display = 'none';
+  document.getElementById('process-btn').disabled = true;
+  document.getElementById('process-btn').textContent = '用 AI 整理笔记';
+  document.getElementById('rec-label').textContent = '点击开始录音';
+  document.getElementById('rec-label').className = 'rec-label';
+  // Restore red dot default state
+  isPaused = false;
+  document.getElementById('rec-ring').classList.remove('recording', 'processing', 'done', 'paused');
+  document.getElementById('rec-ring').style.pointerEvents = '';
+  document.getElementById('pause-btn').classList.remove('visible');
+  document.getElementById('pause-btn').textContent = '⏸ 暂停';
+}
+
+// ===== HISTORY =====
+function saveToHistory(note) {
+  const h = JSON.parse(localStorage.getItem('notes_h') || '[]');
+  h.unshift(note);
+  if (h.length > 50) h.pop();
+  localStorage.setItem('notes_h', JSON.stringify(h));
+
+  // Auto-sync to Google Sheet if configured
+  syncToGSheet(note);
+}
+
+async function syncToGSheet(note) {
+  const url = localStorage.getItem('gsheet_url');
+  if (!url) return;
+
+  try {
+    log('Syncing note to Google Sheet...');
+    const res = await fetch(url, {
+      method: 'POST',
+      mode: 'no-cors', // Apps Script doesn't support CORS preflight well
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(note)
+    });
+    log('Google Sheet sync sent (no-cors mode, check Sheet to verify)');
+  } catch(e) {
+    log('Google Sheet sync failed: ' + e.message);
+    // Don't alert — this is a background feature, shouldn't interrupt workflow
+  }
+}
+
+function renderHistory() {
+  const h = JSON.parse(localStorage.getItem('notes_h') || '[]');
+  const el = document.getElementById('history-list');
+  if (!h.length) {
+    el.innerHTML = '<div class="empty-state">暂无历史记录<br>录音整理后自动保存</div>';
+    return;
+  }
+  el.innerHTML = h.map((n, i) => {
+    const d = new Date(n.date);
+    const ds = d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return '<div class="history-item" onclick="loadHistory(' + i + ')"><div class="hi-title">' + escHtml(n.title || '未命名') + '</div><div class="hi-meta"><span class="hi-badge">' + (n.mode === 'meeting' ? '会议' : '灵感') + '</span>' + ds + '</div></div>';
+  }).join('');
+}
+
+function loadHistory(i) {
+  const h = JSON.parse(localStorage.getItem('notes_h') || '[]');
+  const n = h[i];
+  currentNote = n;
+  currentMode = n.mode;
+
+  const el = document.getElementById('history-list');
+  const d = new Date(n.date);
+  const ds = d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+  let noteHtml = '<div style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">'
+    + '<button class="btn-ghost" style="flex:0 0 auto;padding:8px 14px;font-size:13px;" onclick="renderHistory()">← 返回</button>'
+    + '<span style="font-size:13px;color:var(--text3);">' + (n.mode === 'meeting' ? '会议' : '灵感') + ' · ' + ds + '</span>'
+    + '</div>';
+  noteHtml += '<div style="font-size:18px;font-weight:500;margin-bottom:16px;color:var(--text);">' + escHtml(n.title || '未命名') + '</div>';
+
+  if (n.mode === 'meeting') {
+    if (n.speakers) noteHtml += '<div class="note-section"><h3>参与者</h3><p>' + escHtml(n.speakers) + '</p></div>';
+    if (n.decisions?.length) noteHtml += noteSection('核心决策', n.decisions);
+    if (n.todos?.length) noteHtml += noteSection('待办 / 跟进', n.todos);
+    if (n.keyPoints?.length) noteHtml += noteSection('关键讨论点', n.keyPoints);
+  } else {
+    noteHtml += '<div class="note-section"><h3>核心想法</h3><p>' + escHtml(n.coreIdea || '') + '</p></div>';
+    if (n.extensions?.length) noteHtml += noteSection('延伸方向', n.extensions);
+    if (n.notes?.length) noteHtml += noteSection('备注', n.notes);
+  }
+
+  if (n.transcript?.length) {
+    const fullText = n.transcript.map(s => s.words.join(' ')).join(' ');
+    noteHtml += '<div class="note-section" style="margin-top:8px;"><h3>原始转写' + (n.segmentCount > 1 ? '（' + n.segmentCount + '段）' : '') + '</h3>'
+      + '<div style="font-size:13px;color:var(--text2);line-height:1.6;">' + escHtml(fullText) + '</div>'
+      + '</div>';
+  }
+
+  noteHtml += '<div class="btn-row"><button class="btn-ghost" onclick="copyNoteFromHistory(' + i + ')">复制笔记</button></div>';
+  el.innerHTML = noteHtml;
+}
+
+function copyNoteFromHistory(i) {
+  const h = JSON.parse(localStorage.getItem('notes_h') || '[]');
+  const n = h[i];
+  currentNote = n;
+  currentMode = n.mode;
+  copyNote();
+}
+
+// ===== SETTINGS =====
+function saveKeys() {
+  const dg = document.getElementById('dg-key').value.trim();
+  const ant = document.getElementById('ant-key').value.trim();
+  if (dg) localStorage.setItem('dg_key', dg);
+  if (ant) localStorage.setItem('ant_key', ant);
+  checkKeyStatus();
+  log('Keys saved. DG: ' + (dg ? 'yes' : 'no') + ', ANT: ' + (ant ? 'yes' : 'no'));
+}
+
+function saveGSheetUrl() {
+  const url = document.getElementById('gsheet-url').value.trim();
+  if (url) {
+    localStorage.setItem('gsheet_url', url);
+    const box = document.getElementById('gsheet-status-box');
+    box.style.display = 'block';
+    box.innerHTML = '<div class="key-status ok" style="margin-top:12px;"><div class="dot"></div>Google Sheet URL 已保存，笔记会自动同步</div>';
+    log('Google Sheet URL saved');
+  } else {
+    localStorage.removeItem('gsheet_url');
+    const box = document.getElementById('gsheet-status-box');
+    box.style.display = 'block';
+    box.innerHTML = '<div class="key-status warn" style="margin-top:12px;"><div class="dot"></div>已清除 Google Sheet URL，不再自动同步</div>';
+  }
+}
+
+function checkKeyStatus() {
+  const hasDg = !!localStorage.getItem('dg_key');
+  const hasAnt = !!localStorage.getItem('ant_key');
+  const box = document.getElementById('key-status-box');
+  box.style.display = 'block';
+  if (hasDg && hasAnt) {
+    box.innerHTML = '<div class="key-status ok"><div class="dot"></div>两个 Key 已就绪，可以开始录音</div>';
+    document.getElementById('topbar-sub').textContent = 'Ready';
+  } else {
+    const missing = [!hasDg && 'Deepgram', !hasAnt && 'Anthropic'].filter(Boolean).join(' / ');
+    box.innerHTML = '<div class="key-status warn"><div class="dot"></div>缺少 ' + missing + ' Key</div>';
+  }
+}
+
+// ===== TODO INBOX (PHYSICS) =====
+
+// --- Storage ---
+function getTodos() {
+  return JSON.parse(localStorage.getItem('todos_inbox') || '[]');
+}
+function saveTodos(todos) {
+  localStorage.setItem('todos_inbox', JSON.stringify(todos));
+}
+
+function addTodosToInbox(texts) {
+  if (!texts || !texts.length) return;
+  const todos = getTodos();
+  const now = new Date().toISOString();
+  const newItems = texts
+    .map(function(t) { return typeof t === 'string' ? t.trim() : ''; })
+    .filter(function(t) { return t.length > 0; })
+    .map(function(t) {
+      return {
+        id: 'td_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text: t,
+        createdAt: now
+      };
+    });
+  todos.unshift.apply(todos, newItems);
+  saveTodos(todos);
+  if (physicsInitialized) {
+    newItems.forEach(function(item) { addCardBody(item.id, item.text); });
+  }
+}
+
+function addManualTodo() {
+  var input = document.getElementById('todo-input');
+  var text = input.value.trim();
+  if (!text) return;
+  if (!physicsInitialized) initPhysics(); // ensure physics is ready before adding
+  addTodosToInbox([text]);
+  input.value = '';
+  input.focus();
+}
+
+// --- Physics state ---
+var physicsInitialized = false;
+var physicsEngine = null;
+var physicsWorld = null;
+var physicsLoop = null;
+var cardBodies = {};
+var CARD_W = 150;
+var CARD_H = 70;
+var spaceW = 0;
+var spaceH = 0;
+var currentEditId = null;
+var dragState = null;
+var dragStartX = 0;
+var dragStartY = 0;
+
+function initPhysics() {
+  if (physicsInitialized) return;
+  if (typeof Matter === 'undefined') {
+    log('Matter.js not loaded');
+    return;
+  }
+
+  var space = document.getElementById('todo-physics-space');
+  if (!space) return;
+  spaceW = space.offsetWidth;
+  spaceH = space.offsetHeight;
+  if (spaceW < 10 || spaceH < 10) {
+    setTimeout(initPhysics, 100);
+    return;
+  }
+
+  physicsEngine = Matter.Engine.create({ gravity: { x: 0, y: 1.2 } });
+  physicsWorld = physicsEngine.world;
+
+  // Boundary walls (thick so cards don't escape)
+  var wall = 80;
+  Matter.Composite.add(physicsWorld, [
+    Matter.Bodies.rectangle(spaceW/2, spaceH + wall/2, spaceW + wall*2, wall, { isStatic: true, friction: 0.4, restitution: 0.3 }),
+    Matter.Bodies.rectangle(spaceW/2, -wall/2, spaceW + wall*2, wall, { isStatic: true, restitution: 0.1 }),
+    Matter.Bodies.rectangle(-wall/2, spaceH/2, wall, spaceH + wall*2, { isStatic: true, friction: 0.4, restitution: 0.3 }),
+    Matter.Bodies.rectangle(spaceW + wall/2, spaceH/2, wall, spaceH + wall*2, { isStatic: true, friction: 0.4, restitution: 0.3 })
+  ]);
+
+  // Load existing todos
+  var todos = getTodos();
+  todos.forEach(function(t) { addCardBody(t.id, t.text); });
+
+  physicsInitialized = true;
+  setupDragEvents(space);
+  startPhysicsLoop();
+  updateEmptyState();
+  log('Physics initialized: ' + spaceW + 'x' + spaceH + ', ' + todos.length + ' todos loaded');
+}
+
+var MAX_SPEED = 14; // pixels per frame cap — prevents tunneling through walls
+
+function clampAndRescue() {
+  Object.keys(cardBodies).forEach(function(id) {
+    var body = cardBodies[id];
+    if (body.isStatic) return;
+
+    // 1. Clamp velocity so cards can't tunnel through walls at high speed
+    var vx = body.velocity.x, vy = body.velocity.y;
+    var speed = Math.sqrt(vx * vx + vy * vy);
+    if (speed > MAX_SPEED) {
+      var s = MAX_SPEED / speed;
+      Matter.Body.setVelocity(body, { x: vx * s, y: vy * s });
+    }
+
+    // 2. Weighted bottom: prevent cards from flipping upside-down
+    // Normalize body.angle to the range -PI..PI
+    var norm = body.angle % (2 * Math.PI);
+    if (norm > Math.PI) norm -= 2 * Math.PI;
+    else if (norm < -Math.PI) norm += 2 * Math.PI;
+
+    var MAX_TILT = Math.PI * 0.28; // ≈ 50° — can rock but not flip
+    if (Math.abs(norm) > MAX_TILT) {
+      // Hit the tilt limit: snap to boundary and bounce angular velocity back
+      Matter.Body.setAngle(body, Math.sign(norm) * MAX_TILT);
+      Matter.Body.setAngularVelocity(body, body.angularVelocity * -0.25);
+      norm = Math.sign(norm) * MAX_TILT;
+    }
+    // Restoring torque proportional to tilt — simulates heavy bottom
+    body.torque = -norm * body.mass * 0.0006;
+    // Angular damping so cards settle rather than spin forever
+    Matter.Body.setAngularVelocity(body, body.angularVelocity * 0.87);
+
+    // 3. Safety net: if card somehow escaped the space, bring it back to center
+    var p = body.position;
+    var margin = 40;
+    if (p.x < -margin || p.x > spaceW + margin || p.y < -margin || p.y > spaceH + margin) {
+      Matter.Body.setPosition(body, { x: spaceW / 2, y: spaceH / 2 });
+      Matter.Body.setVelocity(body, { x: 0, y: 0 });
+      Matter.Body.setAngularVelocity(body, 0);
+      log('Card rescued: ' + id);
+    }
+  });
+}
+
+function startPhysicsLoop() {
+  var lastTime = performance.now();
+  function loop() {
+    var now = performance.now();
+    Matter.Engine.update(physicsEngine, Math.min(now - lastTime, 33));
+    lastTime = now;
+    clampAndRescue();
+    syncCards();
+    physicsLoop = requestAnimationFrame(loop);
+  }
+  physicsLoop = requestAnimationFrame(loop);
+}
+
+function pausePhysics() {
+  if (physicsLoop) {
+    cancelAnimationFrame(physicsLoop);
+    physicsLoop = null;
+  }
+}
+
+function resumePhysics() {
+  if (physicsInitialized && !physicsLoop) {
+    startPhysicsLoop();
+  }
+}
+
+function addCardBody(id, text) {
+  if (cardBodies[id]) return;
+
+  // Random x, start above top
+  var x = CARD_W/2 + 10 + Math.random() * Math.max(10, spaceW - CARD_W - 20);
+  var y = -CARD_H / 2 - 2; // just above top edge, falls into view immediately
+
+  var body = Matter.Bodies.rectangle(x, y, CARD_W, CARD_H, {
+    restitution: 0.28,
+    friction: 0.18,
+    frictionAir: 0.022,
+    density: 0.0018,
+    label: id
+  });
+  Matter.Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.25);
+  Matter.Composite.add(physicsWorld, body);
+  cardBodies[id] = body;
+
+  // DOM card
+  var space = document.getElementById('todo-physics-space');
+  var el = document.createElement('div');
+  el.className = 'todo-card';
+  el.id = 'card-' + id;
+  el.dataset.id = id;
+  el.textContent = text.length > 58 ? text.slice(0, 55) + '…' : text;
+  space.appendChild(el);
+
+  updateEmptyState();
+}
+
+function removeCardBody(id) {
+  var body = cardBodies[id];
+  if (body) {
+    Matter.Composite.remove(physicsWorld, body);
+    delete cardBodies[id];
+  }
+  var el = document.getElementById('card-' + id);
+  if (el) el.remove();
+  var todos = getTodos().filter(function(t) { return t.id !== id; });
+  saveTodos(todos);
+  updateEmptyState();
+  log('Todo deleted: ' + id);
+}
+
+function syncCards() {
+  Object.keys(cardBodies).forEach(function(id) {
+    var body = cardBodies[id];
+    var el = document.getElementById('card-' + id);
+    if (!el || !body) return;
+    var x = body.position.x - CARD_W/2;
+    var y = body.position.y - CARD_H/2;
+    el.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + body.angle + 'rad)';
+  });
+}
+
+function updateEmptyState() {
+  var space = document.getElementById('todo-physics-space');
+  if (!space) return;
+  var existing = document.getElementById('todo-empty-state');
+  if (Object.keys(cardBodies).length === 0) {
+    if (!existing) {
+      var el = document.createElement('div');
+      el.id = 'todo-empty-state';
+      el.className = 'todo-empty';
+      el.innerHTML = '暂无待办<br>会议整理后自动出现<br>或在上方手动新增';
+      space.appendChild(el);
+    }
+  } else {
+    if (existing) existing.remove();
+  }
+}
+
+function setupDragEvents(space) {
+  space.addEventListener('pointerdown', function(e) {
+    var card = e.target.closest('.todo-card');
+    if (!card) return;
+    e.preventDefault();
+
+    var id = card.dataset.id;
+    var body = cardBodies[id];
+    if (!body) return;
+
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+
+    Matter.Body.setStatic(body, true);
+    card.classList.add('dragging');
+    card.setPointerCapture(e.pointerId);
+
+    var spaceRect = space.getBoundingClientRect();
+    dragState = {
+      id: id,
+      body: body,
+      card: card,
+      spaceRect: spaceRect,
+      offsetX: e.clientX - (body.position.x + spaceRect.left - spaceRect.left),
+      offsetY: e.clientY - (body.position.y + spaceRect.top - spaceRect.top)
+    };
+    // simpler offset: center of card
+    dragState.offsetX = e.clientX - spaceRect.left - body.position.x;
+    dragState.offsetY = e.clientY - spaceRect.top - body.position.y;
+  }, { passive: false });
+
+  space.addEventListener('pointermove', function(e) {
+    if (!dragState) return;
+    e.preventDefault();
+
+    var sr = dragState.spaceRect;
+    var x = e.clientX - sr.left - dragState.offsetX;
+    var y = e.clientY - sr.top - dragState.offsetY;
+    // Clamp within bounds
+    x = Math.max(CARD_W/2, Math.min(spaceW - CARD_W/2, x));
+    y = Math.max(CARD_H/2, Math.min(spaceH - CARD_H/2, y));
+    Matter.Body.setPosition(dragState.body, { x: x, y: y });
+
+    var trash = document.getElementById('todo-trash');
+    var tr = trash.getBoundingClientRect();
+    var over = e.clientX >= tr.left && e.clientX <= tr.right && e.clientY >= tr.top && e.clientY <= tr.bottom;
+    trash.classList.toggle('active', over);
+  }, { passive: false });
+
+  space.addEventListener('pointerup', function(e) {
+    if (!dragState) return;
+
+    var trash = document.getElementById('todo-trash');
+    var tr = trash.getBoundingClientRect();
+    var overTrash = e.clientX >= tr.left && e.clientX <= tr.right && e.clientY >= tr.top && e.clientY <= tr.bottom;
+    var moved = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+    var id = dragState.id;
+    var body = dragState.body;
+    var card = dragState.card;
+
+    trash.classList.remove('active');
+    card.classList.remove('dragging');
+
+    if (overTrash) {
+      card.classList.add('trashing');
+      setTimeout(function() { removeCardBody(id); }, 230);
+    } else if (moved < 9) {
+      Matter.Body.setStatic(body, false);
+      openEditModal(id);
+    } else {
+      Matter.Body.setStatic(body, false);
+      Matter.Body.setVelocity(body, {
+        x: Math.max(-8, Math.min(8, (e.clientX - dragStartX) * 0.04)),
+        y: Math.max(-8, Math.min(8, (e.clientY - dragStartY) * 0.04))
+      });
+    }
+
+    dragState = null;
+  });
+
+  space.addEventListener('pointercancel', function() {
+    if (!dragState) return;
+    Matter.Body.setStatic(dragState.body, false);
+    dragState.card.classList.remove('dragging');
+    document.getElementById('todo-trash').classList.remove('active');
+    dragState = null;
+  });
+}
+
+// --- Edit modal ---
+function openEditModal(id) {
+  currentEditId = id;
+  var todos = getTodos();
+  var todo = todos.find(function(t) { return t.id === id; });
+  if (!todo) return;
+  var ta = document.getElementById('todo-edit-textarea');
+  ta.value = todo.text;
+  document.getElementById('todo-edit-modal').classList.add('open');
+  setTimeout(function() { ta.focus(); }, 80);
+}
+
+function saveEditTodo() {
+  if (!currentEditId) return;
+  var text = document.getElementById('todo-edit-textarea').value.trim();
+  if (!text) return;
+  var todos = getTodos();
+  var todo = todos.find(function(t) { return t.id === currentEditId; });
+  if (todo) {
+    todo.text = text;
+    saveTodos(todos);
+    var el = document.getElementById('card-' + currentEditId);
+    if (el) el.textContent = text.length > 58 ? text.slice(0, 55) + '…' : text;
+  }
+  closeEditModal();
+}
+
+function closeEditModal() {
+  document.getElementById('todo-edit-modal').classList.remove('open');
+  currentEditId = null;
+}
+
+// --- Device orientation / gravity ---
+function requestGravity() {
+  if (typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission()
+      .then(function(state) {
+        if (state === 'granted') enableGravitySensor();
+      })
+      .catch(function(err) { log('Orientation permission error: ' + err); });
+  } else {
+    enableGravitySensor();
+  }
+}
+
+function enableGravitySensor() {
+  var btn = document.getElementById('todo-gravity-btn');
+  if (btn) { btn.textContent = '重力感应已开启'; btn.classList.add('active'); }
+  window.addEventListener('deviceorientation', function(e) {
+    if (!physicsEngine) return;
+    var gamma = (e.gamma || 0) / 45;
+    var beta  = Math.max(0.3, (e.beta  || 45) / 45);
+    physicsEngine.gravity.x = Math.max(-1.5, Math.min(1.5, gamma));
+    physicsEngine.gravity.y = Math.max(0.3, Math.min(2, beta));
+  });
+}
+
+// Called by showTab — no-op if already initialized
+function renderTodos() {}
+
+// ===== INIT =====
+window.onload = () => {
+  const dg = localStorage.getItem('dg_key');
+  const ant = localStorage.getItem('ant_key');
+  const gsheet = localStorage.getItem('gsheet_url');
+  if (dg) document.getElementById('dg-key').value = dg;
+  if (ant) document.getElementById('ant-key').value = ant;
+  if (gsheet) document.getElementById('gsheet-url').value = gsheet;
+  setLang(currentLang); // restore saved language selection
+  if (!dg || !ant) {
+    showTab('settings');
+  } else {
+    checkKeyStatus();
+  }
+
+  // === AUTO-RECOVERY: Check for unsaved draft transcript ===
+  const draft = localStorage.getItem('draft_transcript');
+  if (draft) {
+    try {
+      const d = JSON.parse(draft);
+      if (d.rawText && d.rawText.trim()) {
+        log('Found unsaved draft transcript (' + d.rawText.length + ' chars), restoring...');
+        transcriptData = d.transcript || [{ speaker: 0, words: d.rawText.split(' ') }];
+        currentMode = d.mode || 'meeting';
+        document.getElementById('pill-meeting').classList.toggle('active', currentMode === 'meeting');
+        document.getElementById('pill-idea').classList.toggle('active', currentMode === 'idea');
+        setLang(currentLang);
+
+        // Show recovered transcript
+        let html = '<div style="font-size:11px;color:var(--amber);margin-bottom:8px;">⚡ 已恢复上次未整理的转写内容</div>';
+        html += '<div style="font-size:14px;line-height:1.7;color:var(--text2);">' + escHtml(d.rawText) + '</div>';
+        document.getElementById('transcript-box').innerHTML = html;
+        document.getElementById('process-btn').disabled = false;
+        document.getElementById('rec-label').textContent = '已恢复转写 · 点击整理笔记';
+      }
+    } catch(e) {
+      log('Failed to restore draft: ' + e.message);
+    }
+  }
+
+  // Todo input Enter key
+  const todoInputEl = document.getElementById('todo-input');
+  if (todoInputEl) {
+    todoInputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); addManualTodo(); }
+    });
+  }
+
+  log('App initialized. DG key: ' + (dg ? 'set' : 'missing') + ', ANT key: ' + (ant ? 'set' : 'missing') + ', GSheet: ' + (gsheet ? 'set' : 'not set'));
+  log('Segment duration: ' + SEGMENT_DURATION + 's (' + (SEGMENT_DURATION/60) + 'min)');
+};
+</script>
+</body>
+</html>
