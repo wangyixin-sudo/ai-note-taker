@@ -781,31 +781,69 @@ function setMode(mode) {
 function togglePause() {
   if (!isRecording || isAutoSplitting) return;
 
+  const mrState = mediaRecorder ? mediaRecorder.state : 'null';
+  log('togglePause: isPaused=' + isPaused + ' mediaRecorder.state=' + mrState);
+
   if (!isPaused) {
     // === PAUSE ===
-    mediaRecorder.pause();
-    clearInterval(timerInterval);   // freeze timer — seconds stops incrementing
-    clearInterval(segmentTimer);    // freeze segment split check
+    try {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.pause();
+      }
+    } catch(e) { log('pause() error: ' + e.message); }
+    clearInterval(timerInterval);
+    clearInterval(segmentTimer);
     isPaused = true;
     document.getElementById('rec-ring').classList.add('paused');
     document.getElementById('pause-btn').textContent = '▶ 继续';
     document.getElementById('rec-label').textContent = '已暂停 · 点击继续录音';
-    log('Recording paused at ' + seconds + 's');
+    log('Paused at ' + seconds + 's');
+
   } else {
     // === RESUME ===
-    mediaRecorder.resume();
-    timerInterval = setInterval(updateTimer, 1000);   // resume timer from where it left off
-    segmentTimer  = setInterval(checkSegmentSplit, 5000); // resume split check
+    // iOS may have killed the MediaRecorder while the app was backgrounded.
+    // Check actual state and handle each case.
+    if (mediaRecorder && mediaRecorder.state === 'paused') {
+      // Happy path: still paused, just resume
+      try { mediaRecorder.resume(); } catch(e) { log('resume() error: ' + e.message); }
+      log('Resumed normally');
+
+    } else if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+      // iOS killed the MediaRecorder. Restart it on the same mic stream,
+      // preserving existing audioChunks so content before pause isn't lost.
+      log('MediaRecorder was killed by iOS — restarting on existing stream');
+      if (micStream && micStream.active) {
+        const options = selectedMimeType ? { mimeType: selectedMimeType } : {};
+        mediaRecorder = new MediaRecorder(micStream, options);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) audioChunks.push(e.data); // append to existing chunks
+        };
+        mediaRecorder.onerror = (e) => {
+          log('MediaRecorder ERROR: ' + (e.error?.message || 'unknown'));
+        };
+        mediaRecorder.start(10000);
+        log('MediaRecorder restarted, audioChunks preserved (' + audioChunks.length + ' chunks)');
+      } else {
+        // Mic stream is also dead — can't recover without user action
+        log('Mic stream dead, cannot resume');
+        alert('麦克风连接已断开，请停止录音后重新开始。');
+        stopFullRecording();
+        return;
+      }
+    }
+
+    // Restart timers and update UI
+    timerInterval = setInterval(updateTimer, 1000);
+    segmentTimer  = setInterval(checkSegmentSplit, 5000);
     isPaused = false;
     document.getElementById('rec-ring').classList.remove('paused');
     document.getElementById('pause-btn').textContent = '⏸ 暂停';
-    // Restore appropriate label (mirrors what updateTimer / startFullRecording sets)
     if (currentSegNum > 0 || completedSegments.length > 0) {
       document.getElementById('rec-label').textContent = '录音中 · 第' + (currentSegNum + 1) + '段 · 点击停止';
     } else {
       document.getElementById('rec-label').textContent = '录音中 · 点击停止';
     }
-    log('Recording resumed at ' + seconds + 's');
+    log('Resumed at ' + seconds + 's');
   }
 }
 
